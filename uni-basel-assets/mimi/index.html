@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mimi minigame</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1d2433; --muted: #667085; --line: #e4e0d8; --soft: #f1eee7;
+    --brand: #134f86; --brand-ink: #ffffff; --good: #00a165; --bad: #c2453f; --warn: #b7791f;
+    --radiant: #00A165; --content: #6CC24A; --grumpy: #F5B81E; --hungry: #F28C28; --sick: #D9534F; --away: #A1A1AA;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14161c; --card: #1d2029; --ink: #e8eaf0; --muted: #9aa3b5; --line: #2e3240; --soft: #252935;
+      --brand: #5aa2e6; --brand-ink: #0d1420; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14161c; --card: #1d2029; --ink: #e8eaf0; --muted: #9aa3b5; --line: #2e3240; --soft: #252935;
+    --brand: #5aa2e6; --brand-ink: #0d1420; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 2px 0 0; }
+  .clock { text-align: right; }
+  .clock .time { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .clock .date { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .clock { text-align: left; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .card + .card { margin-top: 16px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 700; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row + .row { margin-top: 8px; }
+  button, select, input { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--soft); border-radius: 9px; padding: 7px 11px; cursor: pointer; font-weight: 600; }
+  button:hover:not(:disabled) { border-color: var(--brand); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+  button.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+  select, input[type=text], input[type=number] { border: 1px solid var(--line); background: var(--card); border-radius: 9px; padding: 6px 8px; }
+  label.inline { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+  .label { color: var(--muted); min-width: 92px; }
+
+  /* Stage: the room and, over it, the HUD drawn in pixels from artwork/ui-v1.aseprite (mimi-ui.js, mimi-ui-render.js) */
+  .stage { position: relative; width: 100%; aspect-ratio: 160 / 96; border-radius: 14px; overflow: hidden; background: #000; user-select: none; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  .stage canvas#ui { pointer-events: none; }
+  .hud { margin-top: 8px; }
+  .hud canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+
+  /* Inspector */
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-variant-numeric: tabular-nums; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 600; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #fff; }
+
+  /* Chart */
+  .chart svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+  /* Log */
+  .log { max-height: 340px; overflow: auto; border-top: 1px solid var(--line); }
+  .log div { display: grid; grid-template-columns: 112px 92px 1fr auto; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .log .when { color: var(--muted); } .log .kind { font-weight: 700; }
+  .log .note { color: var(--muted); font-style: italic; }
+  .log .tag { font-size: 11px; color: var(--muted); }
+  .log .tag.unseen { color: var(--warn); font-weight: 700; }
+  @media (max-width: 600px) { .log div { grid-template-columns: 1fr; gap: 0; } }
+  .finds { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+  .finds th { text-align: left; color: var(--muted); font-weight: 600; padding: 2px 6px; }
+  .finds td { padding: 2px 6px; border-top: 1px solid var(--line); }
+  .finds .n { text-align: right; }
+  .rules { color: var(--muted); font-size: 13px; margin: 0; padding-left: 18px; }
+  .rules li { margin: 2px 0; }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  .err { color: var(--bad); font-size: 12px; }
+
+body{overflow:hidden;background:transparent}
+.stage{border-radius:0;touch-action:manipulation}
+.hud{margin:0;touch-action:manipulation}
+.keys{display:flex;position:absolute;top:67.8125vw;width:100%;height:6.875vw;pointer-events:none}
+.keys button{width:50%;font-size:0;background:none;border:0;padding:0}
+.keys button:focus-visible,.stage:focus-visible{outline:3px solid #403090;outline-offset:-3px}
+</style>
+</head>
+<body>
+<div class="stage" id="stage" tabindex="0" role="button" aria-label="Streichle Mimi">
+          <canvas id="canvas"></canvas>
+          <canvas id="ui"></canvas>
+        </div>
+        <div class="hud"><canvas id="hud" title=""></canvas></div>
+
+<div class="keys"><button id="feedKey">Mimi füttern</button><button id="outKey">Mimi auf einen Ausflug schicken</button></div>
+<div class="wrap" hidden inert>
+  <header>
+    <div>
+      <h1>Mimi minigame</h1>
+      <p class="sub">Mimi's real animation engine and day rules (copied from <code>main</code>), with a clock you control.</p>
+    </div>
+    <div class="clock">
+      <div class="time" id="clockTime">--:--</div>
+      <div class="date" id="clockDate"></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Left: the cat -->
+    <div>
+      <div class="card">
+        <div class="row" style="margin-top:10px">
+          <label class="inline">App <button id="btnApp" class="on">Open</button></label>
+          <label class="inline">Name <input type="text" id="inName" value="Mimi" size="10" maxlength="20"></label>
+          <label class="inline">Colour <select id="inColor"></select></label>
+          <label class="inline"><input type="checkbox" id="inReduced"> Reduced motion</label>
+          <span class="err" id="nameErr"></span>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <label class="inline">Wallpaper <select id="inWallPattern" data-room="wallPattern"></select></label>
+          <label class="inline">Wall colour <select id="inWallColor" data-room="wallColor"></select></label>
+          <label class="inline">Floor <select id="inFloor" data-room="floor"></select></label>
+          <label class="inline">Rug <select id="inRug" data-room="rug"></select></label>
+          <label class="inline">Bed <select id="inBed" data-room="bed"></select></label>
+        </div>
+      </div>
+
+      <div class="card chart">
+        <h2>Health at the end of each day</h2>
+        <div id="chart"></div>
+        <div class="legend">
+          <span><i style="background:var(--radiant)"></i>radiant 80+</span>
+          <span><i style="background:var(--content)"></i>content 60+</span>
+          <span><i style="background:var(--grumpy)"></i>grumpy 40+</span>
+          <span><i style="background:var(--hungry)"></i>hungry 20+</span>
+          <span><i style="background:var(--sick)"></i>sick 1+</span>
+          <span><i style="background:var(--away)"></i>away</span>
+          <span>● active day · ✕ missed · ★ milestone · dashed line = 60 (healthy)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: controls -->
+    <div>
+      <div class="card">
+        <h2>Time</h2>
+        <div class="row">
+          <button data-adv="15m">+15 min</button>
+          <button data-adv="1h">+1 hour</button>
+          <button data-adv="6h">+6 hours</button>
+          <button data-adv="morning">Next morning 09:00</button>
+          <button data-adv="1d">+1 day</button>
+          <button data-adv="7d">+7 days</button>
+        </div>
+        <div class="row">
+          <button id="btnPlay" class="primary">▶ Play</button>
+          <label class="inline">Speed <select id="inSpeed">
+            <option value="60000">1 min / s</option>
+            <option value="600000">10 min / s</option>
+            <option value="3600000" selected>1 hour / s</option>
+            <option value="21600000">6 hours / s</option>
+          </select></label>
+          <label class="inline"><input type="checkbox" id="inRoutine" checked> Auto activity at 10:00 using the pattern below</label>
+        </div>
+        <p class="hint">Night is 22:00–06:00: she curls up to sleep and the room dims. Days roll over at midnight (Zurich time in the app; your computer's clock here).</p>
+      </div>
+
+      <div class="card">
+        <h2>What the user does</h2>
+        <div class="row">
+          <span class="label">Activity</span>
+          <button data-act="search">🔍 Search</button>
+          <button data-act="donation">💚 Donate</button>
+          <button data-act="social">💬 Post / like / comment</button>
+        </div>
+        <div class="row">
+          <span class="label">Shop</span>
+          <button data-buy="2">+2 packs (CHF 3)</button>
+          <button data-buy="5">+5 (CHF 6)</button>
+          <button data-buy="10">+10 (CHF 9)</button>
+        </div>
+        <p class="hint">Only the first activity of a day counts (+20). Activity happens on the server, so it works with the app closed too; feeding and the bowl need the app open.</p>
+      </div>
+
+      <div class="card">
+        <h2>Going out</h2>
+        <p class="hint" id="outStatus"></p>
+        <table class="finds" id="finds"></table>
+        <p class="hint">Works like the wheel: one free outing per cooldown, a spin credit skips the wait, and what she brings back is drawn with the wheel's segments and odds the moment she leaves. The find is revealed when she is back.</p>
+      </div>
+
+      <div class="card">
+        <h2>Fast-forward a pattern</h2>
+        <div class="row">
+          <label class="inline">Pattern <select id="inPattern">
+            <option value="daily">Active every day</option>
+            <option value="weekdays">Weekdays only</option>
+            <option value="alternate">Every other day</option>
+            <option value="r70">Random, 70% of days</option>
+            <option value="r40">Random, 40% of days</option>
+            <option value="none">Never (she will leave)</option>
+          </select></label>
+          <label class="inline">Days <input type="number" id="inDays" value="14" min="1" max="400" style="width:72px"></label>
+          <button id="btnRun" class="primary">Run</button>
+        </div>
+        <p class="hint">Jumps day by day (activity at 10:00 on active days). With the app open, she then replays what happened, merged the way the real app merges it.</p>
+      </div>
+
+      <div class="card">
+        <h2>Server state</h2>
+        <dl class="kv" id="inspector"></dl>
+        <div class="row" style="margin-top:10px">
+          <label class="inline">Debug: set health <input type="number" id="inHealth" min="1" max="100" value="50" style="width:64px"></label>
+          <button id="btnSetHealth">Set</button>
+          <button id="btnReset">Reset everything</button>
+        </div>
+        <p class="hint">Setting health directly is a debug shortcut; the real app has no such action.</p>
+      </div>
+
+      <div class="card">
+        <h2>Rules (from the copied config)</h2>
+        <ul class="rules" id="rules"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Event log (newest first)</h2>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script src="mimi-engine.js"></script>
+<script src="mimi-artwork.js"></script>
+<script src="mimi-furniture.js"></script>
+<script src="mimi-room.js"></script>
+<script src="mimi-ui.js"></script>
+<script src="mimi-ui-render.js"></script>
+<script>
+(() => {
+  const M = window.Mimi, R = M.rules, C = M.config;
+  const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+  const BAND_COLORS = { radiant: '#00A165', content: '#6CC24A', grumpy: '#F5B81E', hungry: '#F28C28', sick: '#D9534F', away: '#A1A1AA' };
+
+  // The wheel, copied from backend/services/wheel.js: the segments clockwise from the pointer with their weights
+  // (11000ths) and what one pays. Points are stored tenths. The server draws with crypto.randomInt; here Math.random.
+  const SEGMENTS = [
+    { extraSpin: true, weight: 1182 }, { points: 10, weight: 1000 }, { pack: 'silver', weight: 1182 }, { points: 50, weight: 1182 },
+    { pack: 'base', weight: 825 }, { points: 10, weight: 1000 }, { pack: 'super', weight: 1182 }, { points: 200, weight: 1182 },
+    { jackpot: true, weight: 440 }, { points: 10, weight: 1000 }, { pack: 'base', weight: 825 },
+  ];
+  const TOTAL_WEIGHT = SEGMENTS.reduce((s, x) => s + x.weight, 0);
+  const EPIC_CHANCE = 25; // % of jackpots that add the epic pack (a placeholder in wheel.js too)
+  function segmentForRoll(roll) { let rest = roll; for (let i = 0; i < SEGMENTS.length; i++) { rest -= SEGMENTS[i].weight; if (rest < 0) return i; } return SEGMENTS.length - 1; }
+  function prizeOf(seg, withEpic) {
+    if (seg.jackpot) {
+      const RANK = { base: 0, silver: 1, super: 2 };
+      const kinds = SEGMENTS.filter((x) => x.pack).map((x) => x.pack).sort((a, b) => RANK[a] - RANK[b]);
+      return { points: SEGMENTS.reduce((s, x) => s + (x.points || 0), 0), packKinds: withEpic ? [...kinds, 'epic'] : kinds, extraSpins: SEGMENTS.filter((x) => x.extraSpin).length, jackpot: true };
+    }
+    return { points: seg.points || 0, packKinds: seg.pack ? [seg.pack] : [], extraSpins: seg.extraSpin ? 1 : 0, jackpot: false };
+  }
+  const fmtPts = (t) => (t % 10 ? (t / 10).toFixed(1) : String(t / 10));
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const segName = (seg) => (seg.jackpot ? 'Jackpot' : seg.extraSpin ? 'Extra spin' : seg.pack ? `${seg.pack} pack` : plural(seg.points / 10, 'point'));
+  function describePrize(p = {}) {
+    const parts = [];
+    if (p.points > 0) parts.push(plural(fmtPts(p.points), 'point').replace(/^1 points$/, '1 point'));
+    const tally = {}; for (const k of p.packKinds || []) tally[k] = (tally[k] || 0) + 1;
+    for (const [k, n] of Object.entries(tally)) parts.push(`${n > 1 ? `${n}× ` : ''}${k} pack`);
+    if (p.extraSpins > 0) parts.push(plural(p.extraSpins, 'extra spin'));
+    return (p.jackpot ? 'JACKPOT, the whole wheel: ' : '') + (parts.join(', ') || 'nothing');
+  }
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, '0');
+  const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const isNight = (ms) => { const h = new Date(ms).getHours(); return h >= 22 || h < 6; };
+  const hhmm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const fmtDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---------------------------------------------------------------- the simulated server
+  // Mirrors backend/services/companion (settle.js, activity.js, service.js) around the real pure rules.js.
+  let now, srv, appOpen = true, reduced = false, log = [], playing = false, lastRoutineDay = null;
+
+  function startTime() { const d = new Date(); d.setHours(9, 0, 0, 0); return d.getTime(); }
+  function newServer(t) {
+    const today = dayKey(t);
+    return { name: 'Mimi', color: 'ginger', state: { ...R.initialState(today), health: 70, foodPacks: 3 }, active: new Map(), feeds: new Map(),
+      events: [], nextId: 1, spins: 0, points: 0, packs: [], finds: [], achievements: [], history: [], room: { ...M.DEFAULT_ROOM, rug: 'none' }, born: today };
+  }
+  function note(text) { log.push({ at: now, note: text }); }
+  function record(list) {
+    for (const e of list) { const ev = { ...e, id: srv.nextId++, at: now, seen: false }; srv.events.push(ev); log.push({ at: now, event: ev }); }
+  }
+
+  // Lazy settlement: every finished day up to yesterday, then home if the bowl's moment has passed.
+  function settle() {
+    const today = dayKey(now), yesterday = R.addDays(today, -1);
+    while (srv.state.settledThrough < yesterday) {
+      const d = R.addDays(srv.state.settledThrough, 1);
+      const wasAway = srv.state.presence === 'away';
+      const r = R.settleDays(srv.state, d, srv.active.has(d) ? [d] : []);
+      record(r.events);
+      for (const m of r.milestones) { srv.spins += C.MILESTONE_REWARD.spinCredits; srv.achievements.push(m); }
+      srv.history.push({ day: d, health: r.state.health, presence: r.state.presence, wasAway, run: r.state.healthyRun,
+        active: srv.active.has(d), fed: srv.feeds.get(d) || 0, milestone: r.milestones.length ? r.milestones[0].run : null });
+      srv.state = r.state;
+    }
+    const home = R.comeHome(srv.state, now, today);
+    if (home.state !== srv.state) { record(home.events); srv.state = home.state; }
+    // Back from an outing once her time is up: the segment drawn when she left pays now (like wheel.js, the jackpot
+    // adds the epic pack to a quarter of its wins).
+    const o = srv.state.outing;
+    const back = R.comeBack(srv.state, now, today, o ? prizeOf(SEGMENTS[o.segment], Math.random() * 100 < EPIC_CHANCE) : null);
+    if (back.state !== srv.state) {
+      const p = back.events[0].detail.prize;
+      srv.points += p.points; srv.packs.push(...p.packKinds); srv.spins += p.extraSpins;
+      srv.finds.push({ ...back.events[0].detail, at: now });
+      record(back.events); srv.state = back.state;
+    }
+  }
+  // The user lets her out: the server draws how long she stays and which segment she brings back, and commits both.
+  function letOut() {
+    settle();
+    const { min, max } = C.OUTING_DURATION_MS;
+    const segment = segmentForRoll(Math.floor(Math.random() * TOTAL_WEIGHT));
+    const r = R.letOut(srv.state, now, dayKey(now), min + Math.random() * (max - min), segment, srv.spins);
+    if (r.refused) { note(`Going out refused (409 ${r.refused})`); return; }
+    if (r.usedCredit) srv.spins -= 1;
+    srv.state = r.state; record(r.events);
+    note(`She is out until ${hhmm(srv.state.outing.returnAt)}${r.usedCredit ? ' (paid with a spin credit)' : ' (free outing)'}; her find is already drawn on the server and revealed when she is back`);
+  }
+
+  function markActive(kind) {
+    const today = dayKey(now);
+    if (srv.active.has(today)) { note(`${kind}: today is already an active day, nothing changes`); return; }
+    settle();
+    srv.active.set(today, kind);
+    const r = R.applyActivity(srv.state, today, kind);
+    record(r.events);
+    srv.state = r.state;
+    if (srv.state.presence === 'away') note(`${kind}: counts as an active day, but she is away, so it does nothing for her`);
+  }
+  function feed() {
+    settle();
+    const today = dayKey(now), r = R.feed(srv.state, today);
+    if (r.refused) { note(`Feed refused (409 ${r.refused})`); return; }
+    record(r.events); srv.state = r.state; srv.feeds.set(today, (srv.feeds.get(today) || 0) + 1);
+  }
+  function placeBowl() {
+    settle();
+    const { min, max } = C.RETURN_DELAY_MS;
+    const r = R.placeBowl(srv.state, now, min + Math.random() * (max - min));
+    if (r.refused) { note(`Food bowl refused (409 ${r.refused})`); return; }
+    srv.state = r.state;
+    note(`Food bowl out: she comes back at ${hhmm(srv.state.returnAt)} (the first read after that brings her in)`);
+  }
+  function buy(q) {
+    const h = srv.state.health;
+    srv.state = { ...srv.state, foodPacks: srv.state.foodPacks + q };
+    record([{ kind: 'purchase', day: dayKey(now), healthBefore: h, healthAfter: h, detail: { quantity: q, foodPacks: srv.state.foodPacks } }]);
+  }
+
+  // ---------------------------------------------------------------- the stage (like CompanionStage.js)
+  const canvas = $('canvas');
+  const renderer = M.createCanvasRenderer(canvas, { scale: 4, width: M.SCENE.W, height: M.SCENE.H, smooth: 1 });
+  let engine = null, queued = new Set(), awaiting = null, scene = null, sceneKey = '';
+
+  // The HUD, drawn in pixels over the stage (and under it) from the pieces of artwork/ui-v1.aseprite (mimi-ui.js),
+  // on the grid of her drawn poses: UW x UH UI pixels, each two of the stage's smoothed pixels.
+  const UI = window.MimiUIRender.create(window.MimiUI || null);
+  if (!window.MimiUI) console.warn('mimi-ui.js is missing: run node sync-ui.cjs; the HUD is drawn with plain boxes meanwhile.');
+  const uiCanvas = $('ui'), uiCtx = uiCanvas.getContext('2d'), UW = M.SCENE.W * 2, UH = M.SCENE.H * 2;
+  uiCanvas.width = canvas.width; uiCanvas.height = canvas.height;
+  const hudCanvas = $('hud'), hudCtx = hudCanvas.getContext('2d'), HW = UW, HH = 48, HK = 2;
+  hudCanvas.width = HW * HK; hudCanvas.height = HH * HK;
+  const pixelCtx = (ctx, k) => { ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = false; };
+  let hud = null, revealAt = -1, revealData = null;
+  const floatSeen = new Map();
+
+  const shownBand = () => R.band(srv.state);
+  function mountEngine() {
+    const unseen = srv.events.filter((e) => !e.seen);
+    const before = unseen.length ? M.stateBefore(unseen) : null;
+    const band = shownBand(), away = band === 'away', out = !!srv.state.outing;
+    engine = M.createCompanion({ color: srv.color, name: srv.name, band: before?.band ?? (away ? 'sick' : band),
+      presence: before?.presence ?? (away ? 'away' : out ? 'out' : 'home'), sleeping: isNight(now), reducedMotion: reduced,
+      // Her hand-drawn poses (artwork/mimi-poses.aseprite, written to mimi-artwork.js by sync-artwork.cjs).
+      artwork: window.MimiArtwork || null });
+    queued = new Set(); awaiting = null;
+    syncStage();
+  }
+  function syncStage() {
+    if (!appOpen || !engine) return;
+    const fresh = srv.events.filter((e) => !e.seen && !queued.has(e.id));
+    if (fresh.length) { fresh.forEach((e) => queued.add(e.id)); engine.playActions(M.eventsToActions(fresh)); awaiting = fresh[fresh.length - 1].id; }
+    const band = shownBand(), away = band === 'away', out = !!srv.state.outing;
+    engine.setState({ band: away ? 'sick' : band, presence: away ? 'away' : out ? 'out' : 'home', sleeping: isNight(now) });
+    const bowlOut = away && srv.state.returnAt != null, night = isNight(now), key = `${night}|${bowlOut}`;
+    if (key !== sceneKey) { sceneKey = key; scene = M.buildScene({ theme: 'light', night, lamp: night, room: srv.room, bowl: bowlOut, furniture: window.MimiFurniture || null, roomArt: window.MimiRoom || null }); }
+  }
+
+  let lastFrame = null, lastUi = 0;
+  function loop(t) {
+    requestAnimationFrame(loop);
+    const dt = lastFrame == null ? 0 : Math.min(60, t - lastFrame);
+    lastFrame = t;
+    if (playing) {
+      const before = now;
+      now += dt * Number($('inSpeed').value) / 1000;
+      routine(before);
+      if (t - lastUi > 200) { lastUi = t; refresh(); }
+    }
+    if (!engine) return;
+    if (appOpen) engine.tick(dt);
+    for (const e of engine.drainEvents()) if (e.type === 'found') reveal(e);
+    const f = engine.frame();
+    renderer.draw(f, scene, reduced ? 0 : t);
+    drawUi(f, t);
+    if (awaiting != null && engine.settled()) {
+      const id = awaiting; awaiting = null;
+      srv.events.forEach((e) => { if (e.id <= id) e.seen = true; });
+      render();
+    }
+  }
+  // The reveal over the stage when she sets her find down, like the wheel's prize sheet in miniature.
+  const FIND_ICONS = { coin: 'find coin', packBase: 'find packBase', packSilver: 'find packSilver', packSuper: 'find packSuper', packEpic: 'find packEpic', wheel: 'find wheel', chest: 'find chest' };
+  function reveal(e) {
+    const last = srv.finds[srv.finds.length - 1];
+    revealData = { icon: FIND_ICONS[e.sprite] || 'find gift', title: `${srv.name} brought back`, sub: last ? describePrize(last.prize) : e.text || '' };
+    revealAt = performance.now();
+  }
+  // Everything over the room: her speech bubble and floats where the engine puts them (stage pixels → UI pixels),
+  // the plaques in the corners, the reveal, and the closed note.
+  function drawUi(f, t) {
+    pixelCtx(uiCtx, uiCanvas.width / UW);
+    uiCtx.clearRect(0, 0, UW, UH);
+    if (!hud) return;
+    const OX = M.SCENE.OX, OY = M.SCENE.OY;
+    if (f.speech) UI.bubble(uiCtx, (f.speech.x + OX) * 2, (f.speech.y + OY) * 2, f.speech.text, UW);
+    const live = new Set();
+    for (const fl of f.floats) {
+      live.add(fl.id);
+      if (!floatSeen.has(fl.id)) floatSeen.set(fl.id, t);
+      const p = Math.min(1, (t - floatSeen.get(fl.id)) / 1200);
+      uiCtx.globalAlpha = 1 - p * p;
+      UI.text(uiCtx, fl.text, (fl.x + OX) * 2, (fl.y + OY) * 2 - Math.round(p * 14), { color: fl.tone === 'bad' ? '#C2453F' : '#00A165', align: 'center' });
+      uiCtx.globalAlpha = 1;
+    }
+    for (const id of [...floatSeen.keys()]) if (!live.has(id)) floatSeen.delete(id);
+    // Name, hearts, mood, replay.
+    UI.plaque(uiCtx, 4, 4, hud.name);
+    const hs = UI.size('heart'), pad = UI.PAD, hw = 5 * ((hs.w || 9) + UI.GAP) - UI.GAP, nw = UI.textWidth(String(hud.health)), pw = hw + pad * 3 + nw, ph = Math.max(hs.h || 8, UI.CAP) + pad * 2, px = UW - 4 - pw;
+    UI.nine(uiCtx, 'panel', px, 4, pw, ph);
+    UI.hearts(uiCtx, px + pad, 4 + Math.round((ph - (hs.h || 8)) / 2), hud.health, hud.bandColor);
+    UI.text(uiCtx, String(hud.health), px + pw - pad, 4 + Math.round((ph - UI.CAP) / 2), { align: 'right' });
+    UI.plaque(uiCtx, 4, UH - 4, hud.mood, { anchor: 'bl', icon: hud.moodIcon });
+    if (hud.replay) UI.plaque(uiCtx, UW - 4, UH - 4, hud.replay, { anchor: 'br' });
+    if (revealData) {
+      const age = (t - revealAt) / 1000;
+      if (age > 5) revealData = null;
+      else {
+        const inP = Math.min(1, age / .3), outP = Math.max(0, (age - 4.4) / .6);
+        uiCtx.globalAlpha = Math.min(inP, 1 - outP);
+        const icon = UI.size(revealData.icon), lines = UI.wrap(revealData.sub, 200), pad = UI.PAD;
+        const w = Math.max(UI.textWidth(revealData.title), ...lines.map(UI.textWidth)) + icon.w + pad * 3, h = Math.max(icon.h, lines.length * UI.LINE + UI.CAP) + pad * 2;
+        const x = Math.round((UW - w) / 2), y = 28 + Math.round((1 - inP) * 6) - Math.round(outP * 8);
+        UI.nine(uiCtx, 'panel', x, y, w, h);
+        UI.draw(uiCtx, revealData.icon, x + pad, y + Math.round((h - icon.h) / 2));
+        UI.text(uiCtx, revealData.title, x + icon.w + pad * 2, y + pad);
+        lines.forEach((l, i) => UI.text(uiCtx, l, x + icon.w + pad * 2, y + pad + (i + 1) * UI.LINE, { color: '#7A6A5A' }));
+        uiCtx.globalAlpha = 1;
+      }
+    }
+    if (hud.closed) {
+      uiCtx.fillStyle = 'rgba(15,20,30,.72)'; uiCtx.fillRect(0, 0, UW, UH);
+      const lines = UI.wrap(hud.closed, 250), pad = UI.PAD, w = Math.max(...lines.map(UI.textWidth)) + pad * 2 + 2, h = (lines.length - 1) * UI.LINE + UI.CAP + pad * 2, x = Math.round((UW - w) / 2), y = Math.round((UH - h) / 2);
+      UI.nine(uiCtx, 'panel (dark)', x, y, w, h);
+      lines.forEach((l, i) => UI.text(uiCtx, l, x + Math.round(w / 2), y + pad + i * UI.LINE, { color: '#FFFFFF', align: 'center' }));
+    }
+  }
+  // The run and the pantry under the stage: a bar of dots toward the next milestone, and the three buttons in a row.
+  function drawHud() {
+    if (!hud) return;
+    pixelCtx(hudCtx, HK); hudCtx.clearRect(0, 0, HW, HH);
+    const rx = 1, ry = 1, rw = HW - 2, rh = 22, d = UI.size('paw'), dw = (d.w || 5) + 2, ty = ry + Math.round((rh - UI.CAP) / 2);
+    UI.nine(hudCtx, 'panel', rx, ry, rw, rh);
+    for (let i = 0; i < 7; i++) UI.draw(hudCtx, i < hud.filled ? 'paw (on)' : 'paw', rx + 6 + i * dw, ry + Math.round((rh - (d.h || 5)) / 2));
+    UI.text(hudCtx, hud.runText, rx + 6 + 7 * dw + 4, ty);
+    UI.text(hudCtx, hud.runHint, rx + rw - 6, ty, { color: '#7A6A5A', align: 'right' });
+    for (const b of hud.buttons) UI.button(hudCtx, b);
+  }
+  const hudHit = (ev) => { const r = hudCanvas.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * HW, y = (ev.clientY - r.top) / r.height * HH; return hud && hud.buttons.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h); };
+
+  // ---------------------------------------------------------------- time
+  function patternActive(ms) {
+    const p = $('inPattern').value, wd = new Date(ms).getDay(), idx = Math.floor(new Date(`${dayKey(ms)}T12:00:00`).getTime() / DAY);
+    return p === 'daily' || (p === 'weekdays' && wd >= 1 && wd <= 5) || (p === 'alternate' && idx % 2 === 0)
+      || (p === 'r70' && Math.random() < .7) || (p === 'r40' && Math.random() < .4);
+  }
+  // While playing: the pattern's activity at 10:00 of each day the clock passes.
+  function routine(before) {
+    if (!$('inRoutine').checked) return;
+    let d = new Date(before); d.setHours(10, 0, 0, 0);
+    if (d.getTime() <= before) d = new Date(d.getTime() + DAY), d.setHours(10, 0, 0, 0);
+    while (d.getTime() <= now) {
+      const day = dayKey(d.getTime());
+      if (lastRoutineDay !== day) {
+        lastRoutineDay = day;
+        if (patternActive(d.getTime())) { const keep = now; now = d.getTime(); markActive('search'); now = keep; }
+      }
+      d = new Date(d.getTime() + DAY); d.setHours(10, 0, 0, 0);
+    }
+  }
+  function advance(kind) {
+    const before = now;
+    if (kind === 'morning') { const d = new Date(now + DAY); d.setHours(9, 0, 0, 0); if (new Date(now).getHours() < 9) d.setTime(d.getTime() - DAY); now = d.getTime(); }
+    else now += { '15m': 15 * MIN, '1h': HOUR, '6h': 6 * HOUR, '1d': DAY, '7d': 7 * DAY }[kind];
+    if (playing) routine(before);
+    refresh();
+  }
+  function fastForward(days) {
+    for (let i = 0; i < days; i++) {
+      const d = new Date(now + DAY); d.setHours(10, 0, 0, 0); now = d.getTime();
+      lastRoutineDay = dayKey(now);
+      if (patternActive(now)) markActive('search');
+    }
+    note(`Fast-forwarded ${days} day${days === 1 ? '' : 's'} (${$('inPattern').selectedOptions[0].text.toLowerCase()})`);
+    refresh();
+  }
+
+  // The app reads (and so settles) whenever it is open: on every change of the clock or an action.
+  function refresh() { if (appOpen) settle(); syncStage(); render(); }
+
+  // ---------------------------------------------------------------- UI
+  function render() {
+    const s = srv.state, band = R.band(s), away = band === 'away', today = dayKey(now);
+    $('clockTime').textContent = hhmm(now) + (isNight(now) ? ' 🌙' : '');
+    const dayNo = Math.round((new Date(`${today}T12:00:00`) - new Date(`${srv.born}T12:00:00`)) / DAY);
+    $('clockDate').textContent = `${new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · day ${dayNo}`;
+
+    // What the HUD shows: before her events have played, the health they started from.
+    const unseen = srv.events.filter((e) => !e.seen);
+    const health = away ? 0 : (appOpen && unseen.length ? Math.min(s.health, unseen[0].healthBefore) : s.health);
+    const barBand = health > 0 ? R.band({ health, presence: 'home' }) : 'away';
+    const bandColor = BAND_COLORS[barBand];
+    const goal = R.nextMilestone(s.healthyRun), prev = [...C.MILESTONES].reverse().find((m) => m < (goal || Infinity)) || 0;
+    const filled = goal ? Math.max(0, Math.min(7, Math.floor(((s.healthyRun - prev) / (goal - prev)) * 7))) : 7;
+    const nextFree = R.nextFreeOutingAt(s, now);
+    $('btnApp').textContent = appOpen ? 'Open' : 'Closed'; $('btnApp').classList.toggle('on', appOpen);
+    const bw = Math.floor((UW - 2 - 2) / 2), B = { y: 25, w: bw, h: 22 };
+    // One bowl for both, as in the app's HUD (2026-12-09): at home it feeds her (a pack, +10, the pack count on the
+    // right; without packs the real HUD opens the shop), once she has moved out it is the bowl that brings her back.
+    const bowlDisabled = !appOpen || (away ? s.returnAt != null : (!!s.outing || s.health >= C.HEALTH_MAX));
+    const bowlTitle = away ? (s.returnAt != null ? `Bowl is out: she comes back at ${hhmm(s.returnAt)}` : 'Put a food bowl out: it brings her back')
+      : s.outing ? 'She is out' : s.health >= C.HEALTH_MAX ? 'She is full' : s.foodPacks < 1 ? 'No packs: the real app opens the shop' : '+10 health, one pack';
+    hud = {
+      name: srv.name, health, bandColor,
+      mood: away ? (s.returnAt ? `Away · back ${hhmm(s.returnAt)}` : 'Away · moved out') : s.outing ? 'Exploring' : `${band}${isNight(now) ? ' · night' : ''}`,
+      moodIcon: null,
+      replay: null,
+      closed: appOpen ? null : 'The app is closed. Nothing is settled until you open it again; then everything that happened replays.',
+      filled: Math.min(7,srv.finds.length), runText: String(srv.finds.length),
+      runHint: 'Finds',
+      buttons: [
+        { ...B, x: 1, id: 'bowl', icon: 'icon bowl', label: 'Feed', count: away ? null : s.foodPacks, disabled: bowlDisabled, title: bowlTitle },
+        { ...B, x: 1 + bw + 2, w: UW - 1 - (1 + bw + 2), id: 'out', icon: 'icon door', label: 'Go out', disabled: !appOpen || away || !!s.outing || (nextFree != null && srv.spins < 1),
+          count: s.outing ? '…' : nextFree == null ? null : srv.spins > 0 ? srv.spins : '', countIcon: s.outing ? 'icon dots' : nextFree == null ? null : srv.spins > 0 ? null : 'icon hourglass',
+          title: away ? 'She is away' : s.outing ? `She is out until ${hhmm(s.outing.returnAt)}` : nextFree == null ? 'Free outing: she comes back with a find'
+            : srv.spins > 0 ? `Within the cooldown: uses 1 of ${srv.spins} spin credits` : `Next free outing at ${hhmm(nextFree)}` },
+      ],
+    };
+    if (unseen.length) hud.buttons.forEach(b => { b.disabled = true; });
+    $('feedKey').disabled=hud.buttons[0].disabled;
+    $('outKey').disabled=hud.buttons[1].disabled;
+    drawHud();
+  }
+  function renderFinds() {
+    const s = srv.state, nextFree = R.nextFreeOutingAt(s, now), n = srv.finds.length;
+    $('outStatus').textContent = (s.outing ? `${srv.name} is out until ${hhmm(s.outing.returnAt)}. ` : nextFree == null ? 'A free outing is available. '
+      : `Next free outing at ${hhmm(nextFree)}; ${plural(srv.spins, 'spin credit')} to skip the wait. `)
+      + (n ? `So far ${plural(n, 'outing')}: ${plural(fmtPts(srv.points), 'point').replace(/^1 points$/, '1 point')}, ${plural(srv.packs.length, 'pack')}, ${plural(srv.finds.filter((f) => f.prize.extraSpins).length, 'extra spin')} won.` : 'No outing yet.');
+    const count = SEGMENTS.map((_, i) => srv.finds.filter((f) => f.segment === i).length);
+    $('finds').innerHTML = '<tr><th>Segment (as on the wheel)</th><th class="n">Odds</th><th class="n">Brought back</th></tr>'
+      + SEGMENTS.map((seg, i) => `<tr><td>${i}: ${segName(seg)}</td><td class="n">${(seg.weight / TOTAL_WEIGHT * 100).toFixed(2)} %</td><td class="n">${count[i] ? `${count[i]}×` : ''}</td></tr>`).join('');
+  }
+
+  function renderChart() {
+    const s = srv.state, today = dayKey(now);
+    const days = srv.history.slice(-42).concat([{ day: today, health: s.health, presence: s.presence, active: srv.active.has(today), fed: srv.feeds.get(today) || 0, live: true, milestone: null }]);
+    const cw = 14, top = 14, h = 100, W = Math.max(days.length, 43) * cw + 30, H = top + h + 34, y = (v) => top + h - v;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Health per day">`;
+    for (const v of [0, 50, 100]) svg += `<text x="0" y="${y(v) + 3}" font-size="8" fill="currentColor" opacity=".5">${v}</text>`;
+    svg += `<line x1="22" x2="${W}" y1="${y(60)}" y2="${y(60)}" stroke="currentColor" stroke-dasharray="3 3" opacity=".45"/>`;
+    days.forEach((d, i) => {
+      const x = 26 + i * cw, away = d.presence === 'away' || d.wasAway;
+      const band = away && d.health === 0 ? 'away' : R.band({ health: d.health, presence: d.presence });
+      const bh = Math.max(away ? 4 : 1, d.health);
+      const tip = `${fmtDay(d.day)}${d.live ? ' (today, so far)' : ''}: health ${d.health}, ${band}${d.active ? ', active' : ', missed'}${d.fed ? `, fed ${d.fed}×` : ''}${d.milestone ? `, milestone ${d.milestone}` : ''}`;
+      svg += `<g><title>${esc(tip)}</title><rect x="${x}" y="${y(bh)}" width="${cw - 4}" height="${bh}" rx="2" fill="${BAND_COLORS[band]}" opacity="${d.live ? .55 : 1}"/>`;
+      if (d.milestone) svg += `<text x="${x + (cw - 4) / 2}" y="${y(bh) - 3}" font-size="9" text-anchor="middle" fill="#e2b04f">★</text>`;
+      if (d.fed) svg += `<text x="${x + (cw - 4) / 2}" y="${y(bh) + 9}" font-size="7" text-anchor="middle" fill="#fff">+${d.fed * 10}</text>`;
+      svg += d.active ? `<circle cx="${x + (cw - 4) / 2}" cy="${top + h + 8}" r="2.6" fill="var(--good)"/>`
+        : d.live ? '' : `<text x="${x + (cw - 4) / 2}" y="${top + h + 11}" font-size="8" text-anchor="middle" fill="var(--bad)">✕</text>`;
+      const date = new Date(`${d.day}T12:00:00`);
+      if (d.live || date.getDay() === 1) svg += `<text x="${x + (cw - 4) / 2}" y="${top + h + 26}" font-size="7.5" text-anchor="middle" fill="currentColor" opacity=".6">${d.live ? 'today' : `${date.getDate()}.${date.getMonth() + 1}`}</text>`;
+      svg += '</g>';
+    });
+    $('chart').innerHTML = svg + '</svg>';
+  }
+
+  const DESCRIBE = {
+    active: (e) => `First activity of the day (${e.detail?.kind}): +20`,
+    fed: () => 'Fed by hand: one pack, +10',
+    hungry: () => 'Missed day settled: −25',
+    left: () => 'Health reached 0: she moved out',
+    returned: () => 'She came back to the food bowl (health 60, new run)',
+    milestone: (e) => `Healthy run of ${e.detail?.run} days: +1 food pack, +1 wheel spin`,
+    purchase: (e) => `Bought ${e.detail?.quantity} food packs`,
+    wentOut: (e) => `Let out${e.detail?.usedCredit ? ', paid with a spin credit' : ', free outing'}: she trots off, her find is already drawn on the server`,
+    cameBack: (e) => `Back from her outing with ${describePrize(e.detail?.prize)} (segment ${e.detail?.segment})`,
+  };
+  function renderLog() {
+    $('log').innerHTML = log.slice(-200).reverse().map((l) => {
+      const when = `${new Date(l.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${hhmm(l.at)}`;
+      if (l.note) return `<div><span class="when">${when}</span><span class="kind">note</span><span class="note">${esc(l.note)}</span><span></span></div>`;
+      const e = l.event;
+      return `<div><span class="when">${when}</span><span class="kind">${e.kind}</span><span>${esc(DESCRIBE[e.kind](e))} · <span style="color:var(--muted)">${e.day}, ${e.healthBefore} → ${e.healthAfter}</span></span><span class="tag ${e.seen ? '' : 'unseen'}">${e.seen ? 'played' : 'unseen'}</span></div>`;
+    }).join('') || '<div><span class="note">Nothing yet. Try a search, or jump a few days.</span></div>';
+  }
+
+  function renderRules() {
+    const items = [
+      `Health ${0}–${C.HEALTH_MAX}, a new cat starts at ${C.HEALTH_START} with ${C.STARTER_FOOD_PACKS} food pack.`,
+      `First activity of a day (search, donation or social): +${C.DELTA.ACTIVE}. A missed day: ${C.DELTA.MISSED}.`,
+      `A food pack fed by hand: +${C.DELTA.FOOD_PACK}. Never eaten automatically; not when full or away.`,
+      `A healthy day ends at ${C.HEALTHY_THRESHOLD}+ and was active. A missed day only ends the run if health falls below ${C.HEALTHY_THRESHOLD}.`,
+      `Run milestones ${C.MILESTONES.join(', ')}: +${C.MILESTONE_REWARD.foodPacks} food pack, +${C.MILESTONE_REWARD.spinCredits} wheel spin.`,
+      `At 0 she moves out. A food bowl brings her back after ${C.RETURN_DELAY_MS.min / MIN}–${C.RETURN_DELAY_MS.max / MIN} minutes with ${C.RETURN_HEALTH} health and a new run.`,
+      `Bands: ${C.BANDS.map((b) => `${b.band} ${b.min}+`).join(', ')}, away at 0.`,
+      `Going out: one free outing every ${C.OUTING_COOLDOWN_MS / HOUR} hours (the wheel's cooldown), or a spin credit within it. She is out ${C.OUTING_DURATION_MS.min / MIN}–${C.OUTING_DURATION_MS.max / MIN} minutes and brings back one wheel segment, drawn with the wheel's odds when she leaves. Health and the run are untouched; no feeding while she is out. If she drops to 0 while out, she does not come back and the find is lost.`,
+    ];
+    $('rules').innerHTML = items.map((t) => `<li>${esc(t)}</li>`).join('');
+  }
+
+  // ---------------------------------------------------------------- wiring
+  function reset() {
+    now = startTime(); srv = newServer(now); log = []; lastRoutineDay = null;
+    $('inName').value = srv.name; $('inColor').value = srv.color; $('nameErr').textContent = ''; showRoom();
+    note('Mimi moved in');
+    sceneKey = ''; mountEngine(); refresh();
+  }
+  $('inColor').innerHTML = M.COLORS.map((c) => `<option value="${c}">${c}</option>`).join('');
+  // Her room's look: the catalog's wallpapers, wall colours, floors, rugs and beds (in the real app they unlock by level;
+  // here any can be picked). The layout is the server's, so the scene is rebuilt from it.
+  const ROOM_LISTS = { wallPattern: M.CATALOG.wallPatterns, wallColor: M.CATALOG.wallColors, floor: M.CATALOG.floors, rug: M.CATALOG.rugs, bed: M.CATALOG.beds };
+  const roomPickers = [...document.querySelectorAll('select[data-room]')];
+  roomPickers.forEach((sel) => {
+    sel.innerHTML = ROOM_LISTS[sel.dataset.room].map((o) => `<option value="${o.id}">${o.id}</option>`).join('');
+    sel.addEventListener('change', () => { srv.room = { ...srv.room, [sel.dataset.room]: sel.value }; sceneKey = ''; refresh(); });
+  });
+  function showRoom() { roomPickers.forEach((sel) => { sel.value = srv.room[sel.dataset.room] || ''; }); } // reset() shows the new cat's room
+  document.querySelectorAll('[data-adv]').forEach((b) => b.addEventListener('click', () => advance(b.dataset.adv)));
+  document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { markActive(b.dataset.act); refresh(); }));
+  document.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { buy(Number(b.dataset.buy)); refresh(); }));
+  const HUD_ACTIONS = {
+    // The one bowl: feeding at home, the bowl call once she has moved out.
+    bowl: () => {
+      if (srv.state.presence === 'away') { placeBowl(); refresh(); return; }
+      if (srv.state.foodPacks < 1) { note('No packs left: the real HUD opens the shop here'); render(); return; }
+      feed(); refresh();
+    },
+    out: () => {
+      letOut(); refresh();
+      const trip=srv.state.outing;
+      if (!trip) return;
+      // Portfolio time: resolve the original reward after a short excursion.
+      setTimeout(()=>{
+        now=trip.returnAt+1;
+        settle();
+        srv.state={...srv.state,lastFreeOutingAt:null,health:Math.max(40,srv.state.health-10),foodPacks:3};
+        now=startTime();
+        refresh();
+      },5500);
+    },
+  };
+  $('feedKey').onclick=HUD_ACTIONS.bowl;
+  $('outKey').onclick=HUD_ACTIONS.out;
+  $('stage').onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();engine.react('tap')}
+  }
+  hudCanvas.addEventListener('mousemove', (ev) => { const b = hudHit(ev);  hudCanvas.style.cursor = b && !b.disabled ? 'pointer' : 'default'; });
+  hudCanvas.addEventListener('mousedown', (ev) => { const b = hudHit(ev); if (b && !b.disabled) { b.pressed = true; drawHud(); } });
+  window.addEventListener('mouseup', () => { if (hud && hud.buttons.some((b) => b.pressed)) { hud.buttons.forEach((b) => { b.pressed = false; }); drawHud(); } });
+  hudCanvas.addEventListener('click', (ev) => { const b = hudHit(ev); if (b && !b.disabled) HUD_ACTIONS[b.id](); });
+  $('btnRun').addEventListener('click', () => fastForward(Math.max(1, Math.min(400, Number($('inDays').value) || 1))));
+  $('btnPlay').addEventListener('click', () => { playing = !playing; $('btnPlay').textContent = playing ? '❚❚ Pause' : '▶ Play'; lastRoutineDay = null; });
+  $('btnApp').addEventListener('click', () => {
+    appOpen = !appOpen;
+    if (appOpen) { note('App opened: the server settles, unseen events replay'); settle(); mountEngine(); }
+    else note('App closed');
+    refresh();
+  });
+  // Petting: only a click on her counts (her drawn picture, or her sprite without artwork), not the room around her.
+  // The pointer is a hand, and the "Click to pet her" tip shows, over her only.
+  function onMimi(ev) {
+    if (!engine) return false;
+    const cat = engine.frame().cat;
+    if (!cat) return false;
+    const r = canvas.getBoundingClientRect();
+    const sx = (ev.clientX - r.left) / r.width * M.SCENE.W, sy = (ev.clientY - r.top) / r.height * M.SCENE.H; // room pixels
+    const ox = scene ? scene.ox : 0, oy = scene ? scene.oy : 0;
+    const hit = (x, y) => {
+      if (cat.art) {
+        const a = cat.art, k = a.scale, ax = Math.floor(x * k) - (cat.x + ox) * k - a.ox, ay = Math.floor(y * k) - (cat.y + oy) * k - a.oy;
+        return ax >= 0 && ay >= 0 && ax < a.w && ay < a.h && !!a.pixels[ay * a.w + ax];
+      }
+      const px = Math.floor(x) - ox - cat.x, py = Math.floor(y) - oy - cat.y;
+      return px >= 0 && py >= 0 && px < cat.w && py < cat.h && !!cat.pixels[py * cat.w + px];
+    };
+    return [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([dx, dy]) => hit(sx + dx, sy + dy));
+  }
+  $('stage').addEventListener('click', (ev) => { if (appOpen && engine && onMimi(ev)) engine.react('tap'); });
+  $('stage').addEventListener('mousemove', (ev) => {
+    const over = appOpen && onMimi(ev), stage = $('stage');
+    stage.style.cursor = over ? 'pointer' : 'default';
+    if (over !== (stage.title !== '')) stage.title = over ? 'Mimi streicheln' : '';
+  });
+  $('stage').addEventListener('mouseleave', () => { $('stage').title = ''; $('stage').style.cursor = 'default'; });
+  $('inColor').addEventListener('change', (e) => { srv.color = e.target.value; engine && engine.setColor(srv.color); render(); });
+  $('inName').addEventListener('input', (e) => {
+    const name = e.target.value.trim(), n = [...name].length;
+    if (n < C.NAME_MIN || n > C.NAME_MAX) { $('nameErr').textContent = `The name needs ${C.NAME_MIN} to ${C.NAME_MAX} characters.`; return; }
+    $('nameErr').textContent = ''; srv.name = name; engine && engine.setName(name); render();
+  });
+  $('inReduced').addEventListener('change', (e) => { reduced = e.target.checked; engine && engine.setReducedMotion(reduced); });
+  $('btnSetHealth').addEventListener('click', () => {
+    const h = Math.max(1, Math.min(100, Math.round(Number($('inHealth').value) || 1)));
+    if (srv.state.presence === 'away') { note('Debug: she is away; put a bowl out first'); render(); return; }
+    srv.state = { ...srv.state, health: h }; note(`Debug: health set to ${h}`); refresh();
+  });
+  $('btnReset').addEventListener('click', reset);
+
+  renderRules();
+  reset();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

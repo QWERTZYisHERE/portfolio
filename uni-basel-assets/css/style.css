@@ -1,0 +1,279 @@
+@font-face{font-family:Tomorrow;src:url(../fonts/tomorrow.woff2)}
+@font-face{font-family:VT323;src:url(../fonts/vt323.woff2)}
+*{box-sizing:border-box}
+:root{
+  /* Desktop reference at 1512px: 60px edges and 24px gutters. */
+  --tracks:12;
+  --unit:min(1px,calc(100vw / 1512));
+  --basel-y:926;
+  --mimi-y:2318;
+  --mitte-y:4661;
+  --tower-y:5763;
+  --pad:max(clamp(32px,3.968254vw,60px), (100% - 1392px)/2);
+  --gutter:clamp(16px,1.587302vw,24px);
+  --section-space:clamp(64px,8.4656vw,128px);
+  --stack:clamp(40px,5.291vw,80px);
+  background:black;color:#e6e6e6;font:400 18px/1.4 Tomorrow,sans-serif;scroll-behavior:smooth}
+body,h1,h2,p,figure,dd{margin:0}
+a,button{color:inherit;text-underline-offset:.17em}
+button{font:inherit;background:none;border:0;padding:0;cursor:pointer}
+/* One grid for every band. The ticker and backgrounds stay full bleed. */
+.intro,section,footer,nav,.grid-guides{
+  display:grid;
+  grid-template-columns:repeat(var(--tracks),minmax(0,1fr));
+  column-gap:var(--gutter);
+  align-items:start;
+  padding-inline:var(--pad);
+}
+section{padding-block:var(--section-space)}
+.info{grid-column:1 / span 3}
+footer>img{grid-column:1 / span 4}
+.work,footer>div{grid-column:6 / span 6;min-width:0}
+.intro h1{grid-column:1 / span 7}
+.sub{grid-column:1 / span 5}
+nav a{grid-column:1 / -1;justify-self:start}
+body:has(.grid-guides){position:relative}
+.grid-guides{position:absolute;inset:0;z-index:100;pointer-events:none;align-items:stretch}
+.grid-guides span{background:rgb(246 64 107 / .105);border-inline:1px solid rgb(246 64 107 / .27)}
+/* Figma ruler guides. Minimum row heights let zoomed or translated text expand. */
+@media(min-width:1200px){
+  :root{--section-space:calc(132 * var(--unit))}
+  .work,footer>div{margin-inline-end:var(--gutter)}
+  header{min-height:calc(var(--basel-y) * var(--unit) - var(--section-space))}
+  header .intro{padding-block:calc(154 * var(--unit)) 0;row-gap:calc(68 * var(--unit))}
+  section{padding-bottom:calc(90 * var(--unit))}
+  #basel{min-height:calc((var(--mimi-y) - var(--basel-y)) * var(--unit))}
+  #mimi{min-height:calc(1298 * var(--unit))}
+  #birdie{min-height:calc((var(--mitte-y) - var(--mimi-y) - 1298) * var(--unit))}
+  #mitte{min-height:calc((var(--tower-y) - var(--mitte-y)) * var(--unit))}
+  #tower{min-height:calc(1100 * var(--unit))}
+  #mimi .work{gap:calc(60 * var(--unit))}
+  #birdie .work{gap:calc(72 * var(--unit))}
+}
+@media(min-width:761px) and (max-width:1199px){
+  .info{grid-column:1 / span 4}
+  .work,footer>div{grid-column:6 / -1}
+  .sub{grid-column:1 / span 7}
+  .intro h1{grid-column:1 / span 9}
+}
+.title{font:400 50px/1.4 VT323,monospace;overflow:hidden}
+.container{overflow:hidden}
+.top{margin-top:-15px}
+.horizontal-scrolling-items{display:flex;white-space:nowrap;width:max-content;margin-top:-15px;will-change:transform;backface-visibility:hidden}
+.horizontal-scrolling-items__item_tall{font-size:100px}
+@media(prefers-reduced-motion:no-preference){header{animation:reveal 1.4s ease both}}
+@keyframes reveal{from{opacity:0}to{opacity:1}}
+.intro{padding-block:clamp(64px,11vw,176px) clamp(64px,9vw,144px);row-gap:var(--stack)}
+h1{font-weight:400;letter-spacing:-.043em;font-size:clamp(36px,4.4vw,64px);line-height:1.12}
+.sub{max-width:34rem}
+nav{padding-block:18px;font:clamp(26px,2.7vw,52px)/1 VT323,monospace}
+nav a{text-decoration:none}nav a:hover,footer a:hover{text-decoration:underline}
+
+section{font-size:clamp(16px,1.44vw,23px);letter-spacing:-.015em}
+.info{font-size:16px;position:sticky;top:min(8vh,var(--section-space));line-height:1.32}
+h2{font:400 clamp(34px,3.8vw,61px)/.92 VT323,monospace;margin-bottom:.32em}
+dt,figcaption,.info>div{opacity:.72}
+dt{margin-top:1.3em}
+.info a{display:inline-block;margin-top:1em}
+#basel{background:#d3d8ff;color:#161538}
+#mimi{background:#ffdfba;color:#431c0c}
+#birdie{background:#ffef67;color:#142b68}
+#mitte{background:#e9e9e9;color:#131313}
+#tower{background:#23211b;color:#fff3cd}
+.work{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--stack)}
+.sub p,.work p,footer{font-size:16px;font-weight:400;line-height:1.6;letter-spacing:normal}
+.work p,footer p{width:100%}
+video,img,iframe{width:100%;display:block;border:none}
+.minigame{width:100%;margin:0}
+.minigame iframe{aspect-ratio:320/242}
+#tower video{cursor:pointer}
+#mimi img{image-rendering:pixelated}
+figure{min-width:0}
+video{aspect-ratio:1;object-fit:contain;background:#000}
+.work>figure video{width:100%}
+figcaption{margin-top:.8em;font-size:max(.8em,14px)}
+.bird-stage{position:relative;width:100%;aspect-ratio:1.22}
+#bird,#bird-pose{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#bird{filter:url(#remove-ground);opacity:0}
+.bird-stage.ready #bird{opacity:1}
+.bird-stage.ready #bird-pose{visibility:hidden}
+#actions{display:flex;justify-content:flex-start;gap:.2em .85em;flex-wrap:wrap;font:clamp(21px,2.1vw,34px)/1.2 VT323;margin-top:calc(var(--stack) * -.7)}
+#actions button:hover,#actions [aria-pressed=true]{text-decoration:underline}
+footer{padding-block:clamp(64px,10vw,152px)}
+footer p{margin-bottom:1em}footer h2{font-size:min(7vw,106px);color:inherit;letter-spacing:-.03em}
+@media(max-width:760px){
+:root{--tracks:4;--pad:clamp(16px,5vw,32px);--gutter:16px;--stack:32px}
+.grid-guides span:nth-child(n+5){display:none}
+.intro h1,.sub,.info,.work,footer>div{grid-column:1 / -1}
+.intro{row-gap:32px;padding-block:clamp(48px,12vw,80px)}
+h1{font-size:min(8.7vw,36px)}
+nav{font-size:clamp(21px,5.8vw,32px)}
+section,footer{padding-block:clamp(48px,14vw,80px);row-gap:40px}
+.info{position:static;display:grid;grid-template-columns:subgrid}
+.info>*{grid-column:1/-1}
+h2,footer h2{font-size:clamp(44px,10.3vw,70px)}
+dl{margin:24px 0 0;display:grid;grid-template-columns:subgrid;row-gap:8px}
+dt{grid-column:1/2;margin:0}
+dd{grid-column:2/-1;min-width:0}
+@media(max-width:460px){dl{grid-template-columns:6rem 1fr}}
+#actions{gap:6px 18px}
+footer img{grid-column:1/span 3;width:100%}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.mw-morph,.mw-morph .mw{transition:none!important}}
+.work>figure video:fullscreen{width:100%}
+
+@font-face{font-family:Manrope;src:url(../fonts/manrope.woff2);font-weight:200 800}
+.lesson-body{--text:#3E3232;--vowel:#31B0E2;letter-spacing:normal}
+.lesson-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content:flex-start;
+      padding:0;
+      margin-block:-.12em 0;
+      font-size:clamp(64px,10vw,160px);
+    }
+
+    .morph-word {
+      display: inline-block;
+      font-size: 64px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.1;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      white-space: nowrap;
+      transition: transform 0.4s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    /* Nudge the word down while the theory bubble is open */
+    .morph-word.nudged {
+      transform: translateY(50%);
+    }
+
+    /* Only the changing vowels live here. The two spellings overlay in one
+       grid cell (sized to the wider "ää"), so "N" and "bel" never move. */
+    .mw-morph {
+      display: inline-grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      vertical-align: baseline;
+      transition: width 0.55s ease;
+    }
+
+    .mw-morph .mw {
+      grid-area: 1 / 1;
+      color: var(--vowel);
+      transition: opacity 0.55s ease, filter 0.55s ease, transform 0.55s ease;
+      will-change: opacity, filter, transform;
+    }
+
+    /* Default: Hochdeutsch vowel sharp, dialect vowel blurred away */
+    .mw-hoch {
+      opacity: 1;
+      filter: blur(0);
+      transform: scale(1);
+    }
+
+    .mw-dialekt {
+      opacity: 0;
+      filter: blur(9px);
+      transform: scale(1.18);
+    }
+
+    /* Morphed: the vowels blur-dissolve into each other in place */
+    .morph-word.dialekt .mw-hoch {
+      opacity: 0;
+      filter: blur(9px);
+      transform: scale(0.82);
+    }
+
+    .morph-word.dialekt .mw-dialekt {
+      opacity: 1;
+      filter: blur(0);
+      transform: scale(1);
+    }
+
+    
+.morph-word{font-family:Manrope,sans-serif;font-size:inherit;padding:0}
+@media(max-width:760px){.lesson-body{font-size:19vw}}
+
+/* rail: all slides in a row */
+.slides-rail {
+    display: flex;
+    transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+    /* let vertical page scroll pass through; only the horizontal swipe
+       (handled in script.js via pointer events) is ours to claim */
+    touch-action: pan-y;
+}
+
+/* each slide takes the full width */
+.mySlides {
+    display: block;
+    flex: 0 0 100%;
+    position: relative;
+}
+
+/* caption bar */
+.slide-caption {
+    font-family: "Tomorrow", sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 10px 0 12px;
+    color: inherit;
+}
+
+/* Next & previous buttons */
+.prev,
+.next {
+    cursor: pointer;
+    position: absolute;
+    top: 50%;
+    width: auto;
+    margin-top: -22px;
+    padding: 16px;
+    color: white;
+    font-weight: bold;
+    font-size: 18px;
+    transition: 0.6s ease;
+    border-radius: 0 3px 3px 0;
+    user-select: none;
+}
+
+/* Position the "next button" to the right */
+.next {
+    right: 0;
+    border-radius: 3px 0 0 3px;
+}
+
+/* On hover, add a black background color with a little bit see-through */
+.prev:hover,
+.next:hover {
+    background-color: rgba(0, 0, 0, 0.8);
+}
+
+/* Number text (1/3 etc) */.numbertext {
+    color: #f2f2f2;
+    font-size: 12px;
+    padding: 8px 12px;
+    position: absolute;
+    top: 0;
+}
+.slideshow-container{width:100%;min-width:0;position:relative;overflow:hidden;margin:0;font:400 18px/1.4 VT323,monospace;letter-spacing:normal;user-select:none}
+.slides-rail{cursor:pointer}
+.mySlides video{margin-bottom:6px;pointer-events:none}
+.slide-caption{margin:0;opacity:1}
+.prev{left:0}
+.prev,.next{font-family:VT323,sans-serif;line-height:1.4}
+@media(prefers-reduced-motion:reduce){.slides-rail{transition:none}}
+
+/* Show the reference guides only when grid inspection is requested. */
+html:has(.grid-guides) :is(#basel,#mimi,#mitte,#tower){position:relative}
+html:has(.grid-guides) :is(#basel,#mimi,#mitte,#tower)::before{
+  content:"";position:absolute;inset:var(--section-space) 0 auto;
+  border-top:1px solid #e72966;pointer-events:none;z-index:2
+}
+.grid-guides span:nth-child(6){border-left-color:#e72966}
